@@ -1,0 +1,38 @@
+{
+  "request_id": "opening-stockpile-normal",
+  "action_id": "seed-stockpile-normal",
+  "object": "opening",
+  "tick": 0,
+  "expected_rev": 0,
+  "layers": [
+    {
+      "id": "bottom",
+      "source": "credential-bottom",
+      "kg": 300,
+      "grade": "0.1",
+      "pile": "P1"
+    },
+    {
+      "id": "top",
+      "source": "credential-top",
+      "kg": 120,
+      "grade": "0.4",
+      "pile": "P1"
+    }
+  ],
+  "packets": [
+    {
+      "id": "blend10",
+      "source": "credential-blend10",
+      "kg": 10,
+      "grade": "0.1"
+    }
+  ],
+  "sources": [
+    {
+      "id": "supply",
+      "kg": 40,
+      "grade": "1/4"
+    }
+  ]
+}

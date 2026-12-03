@@ -1,0 +1,65 @@
+{
+  "request_id": "opening-mechanics-failure",
+  "action_id": "seed-mechanics-failure",
+  "object": "opening",
+  "tick": 0,
+  "expected_rev": 0,
+  "packets": [
+    {
+      "id": "P1",
+      "source": "credential-P1",
+      "kg": 100,
+      "grade": "1/10",
+      "station": 1
+    },
+    {
+      "id": "P4",
+      "source": "credential-P4",
+      "kg": 100,
+      "grade": "1/10",
+      "station": 4
+    },
+    {
+      "id": "P5",
+      "source": "credential-P5",
+      "kg": 100,
+      "grade": "1/10",
+      "station": 5
+    },
+    {
+      "id": "P9",
+      "source": "credential-P9",
+      "kg": 100,
+      "grade": "1/10",
+      "station": 9
+    },
+    {
+      "id": "P10",
+      "source": "credential-P10",
+      "kg": 100,
+      "grade": "1/10",
+      "station": 10
+    },
+    {
+      "id": "P6",
+      "source": "credential-P6",
+      "kg": 100,
+      "grade": "1/10",
+      "station": 6
+    },
+    {
+      "id": "P7",
+      "source": "credential-P7",
+      "kg": 100,
+      "grade": "1/10",
+      "station": 7
+    },
+    {
+      "id": "P8",
+      "source": "credential-P8",
+      "kg": 100,
+      "grade": "1/10",
+      "station": 8
+    }
+  ]
+}

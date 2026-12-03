@@ -1,0 +1,22 @@
+{
+  "request_id": "opening-transport-failure",
+  "action_id": "seed-transport-failure",
+  "object": "opening",
+  "tick": 0,
+  "expected_rev": 0,
+  "packets": [
+    {
+      "id": "return",
+      "source": "credential-return",
+      "kg": 90,
+      "grade": "0.4",
+      "station": 0
+    },
+    {
+      "id": "too-big",
+      "source": "credential-too-big",
+      "kg": 101,
+      "grade": "1/4"
+    }
+  ]
+}
