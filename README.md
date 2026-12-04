@@ -91,9 +91,24 @@ rm -r "$work"
 
 `mechanics assess` 无事件文件，读取在带包，列出三个设置与两个速度的逐项核定。计划载重不参与核定。运行中装载先核对装后在带总载，包超格容量、加载格已有料、装后超运行限值时，分别返回 `OVER_CAPACITY`、`CELL_OCCUPIED`、`OPERATING_LIMIT`。固定卸口 A、B 在站位 2、3，打开卸口或原地加载不触发实卸。检修回收只在未锁停带时于站位 6、7、8 办理，错位返回 `POSITION_MISMATCH`。`show state` 可取当前格身份。裁切须锁定且逐格确认无料。裁一格减少 1.5 m、增加 0.75 m 累计行程。下限 8 格，累计行程上限 1.2 m。复装测量差异返回 `GEOMETRY_MISMATCH`。
 
+### 离线并单
+
+`handoff merge` 把堆场与带机班组离线攒下的待办并入同一本账，限整包混料、装带和逐秒推进三种原业务动作，每单最多八项。每项给出稳定 `item` 编号、`command`、原业务 `object`、原业务 `params`（混料为 `parents`，其余为空对象）、允许执行的整数时刻闭区间 `window:[lo,hi]` 以及必须先完成的 `requires` 项。班组本地编号和时刻只是尚未执行的意图，试排在 SAVEPOINT 沙箱内调用原有业务动作，成功与失败都回滚，不留包、站位、产量或正式动作回执；不能改包号、父包、运行号、时限或前置关系。
+
+| 命令 | `object` | 额外字段 | 回执 |
+| --- | --- | --- | --- |
+| `handoff merge` | 并单名 `HO` | `items:[{item,command,object,params,window,requires}]` | 全部可行结局、已正式落账的共同动作与待确认项 |
+| `handoff confirm` | 已存在的并单名 | `arrangement:"arrangement-N"` | 按当前账复核后落账剩余项 |
+
+试排为全部待办寻找可办完的共同安排，按最终在带、站位和 A、B 口卸料实绩归并成具名结局；空转等待与可互换的推进不产生新结局。没有能办完的顺序时返回 `NO_EXECUTABLE_ORDER`，逐项给出卡点业务条件（如 `CELL_OCCUPIED`、`WINDOW_EXPIRED`、`NOT_RUNNING`），不会把互不相容的局部成功拼成可办结论。
+
+存在多种收料结局时采用先办共同动作的办法：只有在每一种可行结局中实绩签名一致、且试做后每种结局仍可办结的项，才在当次正式落账。一个动作即使迟早都要做，只要其物料或站位实绩取决于尚未确认的先后，就保持待确认。回执的 `posted` 列出已发生的动作及正式请求、动作身份，`pending` 列出待确认项，`arrangements` 给出每种具名安排承诺的在带与卸料结果。
+
+`handoff confirm` 确认的是回执里那份具名安排。落账前以当前状态重新试排剩余项，逐项比对实绩签名与承诺结局；另一班已改口规、占过装口或处理过原料时返回 `ARRANGEMENT_UNAVAILABLE`（细分 `SEQUENCE_CHANGED`、`ACHIEVEMENT_CHANGED`、`OUTCOME_CHANGED` 或带 `blockers` 的 `NO_EXECUTABLE_ORDER`），不能跳过某项或悄悄换成另一份顺序。整笔确认在一个事务内，推进后中断会整体回到确认开始前，可用新请求重试；对已办结并单重发确认返回 `HANDOFF_CLOSED`，不再推进或记产量。`show handoff [ID]` 查询并单头、每项状态与逐项正式回执。未使用并单的账簿继续接受原有单笔报送。
+
 ### 查询、计量和算式勘误
 
-`show KIND [ID]` 支持 `pile`、`layer`、`packet`、`cell`、`gate`、`run`、`splice`、`topology`、`setting`、`source`、`request`、`action`、`plan`。单实体查询附相关历史，例如 `show gate A` 查看通过当时所用卸口版本，`show topology 2` 看裁后站位及裁接证据，`show cell C11` 查退役格。`show state` 提供当前格位及水位，`show production` 按 A、B 汇总生产实卸，`show recovery` 单列检修回收。`audit` 分别核对来源与当前归属的总质量、基料和示踪质量，消费过的父包保留谱系。可对每一级入口使用 `--help`。
+`show KIND [ID]` 支持 `pile`、`layer`、`packet`、`cell`、`gate`、`run`、`splice`、`topology`、`setting`、`source`、`request`、`action`、`plan`、`handoff`。单实体查询附相关历史，例如 `show gate A` 查看通过当时所用卸口版本，`show topology 2` 看裁后站位及裁接证据，`show cell C11` 查退役格。`show state` 提供当前格位及水位，`show production` 按 A、B 汇总生产实卸，`show recovery` 单列检修回收。`audit` 分别核对来源与当前归属的总质量、基料和示踪质量，消费过的父包保留谱系。可对每一级入口使用 `--help`。
 
 质量用 kg，长度和行程用 m，张力用 N，功率用 W，速度用 m/s，示踪比例的单位为 `1`。物料质量严格为正，比例在 [0,1]。数量输入可用整数或十进制、分数字符串，例如 `90`、`"0.4"`、`"2/5"`。精确量导出为 `{"value":"2/5","unit":"1"}`。训练秒、修订、站位和格数均为整数。
 

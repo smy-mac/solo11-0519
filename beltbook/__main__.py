@@ -23,7 +23,7 @@ def parser():
     show.add_argument('id', nargs='?')
     ds = subs.add_parser('demo', help='在空库运行联办演示')
     ds.add_argument('--scenario', choices=SCENARIOS, required=True)
-    domains = {key: subs.add_parser(key) for key in ('stockpile', 'transport', 'mechanics')}
+    domains = {key: subs.add_parser(key) for key in ('stockpile', 'transport', 'mechanics', 'handoff')}
     groups = {key: group.add_subparsers(dest='verb', required=True) for key, group in domains.items()}
     for command in commands:
         if ' ' in command:
@@ -78,7 +78,9 @@ def main(argv=None):
                     result = tension.assess(db)
                 db.commit()
         print(dump(result))
-        return 2 if result.get('result') == 'rejected' or result.get('balanced') is False else 0
+        if isinstance(result, dict):
+            return 2 if result.get('result') == 'rejected' or result.get('balanced') is False else 0
+        return 0
     except Rejected as exc:
         print(dump(receipt(event if isinstance(event, dict) else {}, exc.code, **exc.details)))
         return 2

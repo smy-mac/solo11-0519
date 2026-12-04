@@ -61,7 +61,8 @@ def audit(db):
 
 TABLES = {'pile': 'piles', 'layer': 'layers', 'packet': 'packets', 'cell': 'cells', 'gate': 'gates',
           'run': 'runs', 'splice': 'splices', 'topology': 'topologies', 'setting': 'settings',
-          'request': 'requests', 'action': 'actions', 'source': 'sources', 'plan': 'plans'}
+          'request': 'requests', 'action': 'actions', 'source': 'sources', 'plan': 'plans',
+          'handoff': 'handoffs'}
 
 RELATED = {
     'pile': {'layers': 'SELECT * FROM layers WHERE pile=? ORDER BY ordinal'},
@@ -97,6 +98,11 @@ def show(db, kind, key):
         return production(db)
     if kind == 'recovery':
         return rows(db, 'SELECT * FROM recoveries ORDER BY seq')
+    if kind == 'handoff':
+        from .handoff import view
+        if key is None:
+            return rows(db, 'SELECT * FROM handoffs ORDER BY seq')
+        return view(db, key)
     table = TABLES[kind]
     id_column = 'version' if kind in ('topology', 'setting') else 'id'
     matches = rows(db, f'SELECT * FROM {table}' + (f' WHERE {id_column}=?' if key is not None else '') +

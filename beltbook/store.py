@@ -128,7 +128,11 @@ def submit(db, command, event, checkpoint=lambda _: None):
                 seq = s['seq'] + 1
                 facts = commands[command](db, s, event, seq, checkpoint)
                 end = tick + (command == 'transport advance')
-                db.execute('UPDATE state SET tick=?, seq=?', (end, seq))
+                # Handoff postings may have moved the clock and sequence inside this same
+                # transaction; an enclosing receipt never rewinds either value.
+                current = state(db)
+                db.execute('UPDATE state SET tick=?, seq=?',
+                           (max(end, current['tick']), max(seq, current['seq'])))
                 result = receipt(event, 'OK', versions(state(db)), seq=seq, tick=end, **facts)
                 db.execute('INSERT INTO actions VALUES (?,?,?,?,?,?,?,?)',
                            (aid, seq, identity, dump(result), command, obj, tick, target))

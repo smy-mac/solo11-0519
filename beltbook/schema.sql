@@ -52,6 +52,12 @@ CREATE TABLE IF NOT EXISTS plans(id TEXT NOT NULL, seq INTEGER PRIMARY KEY, prop
 CREATE TABLE IF NOT EXISTS movements(seq INTEGER REFERENCES steps, substep INTEGER NOT NULL,
  cell TEXT REFERENCES cells, from_station INTEGER NOT NULL, to_station INTEGER NOT NULL,
  packet TEXT REFERENCES packets, PRIMARY KEY(seq,substep,cell));
+CREATE TABLE IF NOT EXISTS handoffs(id TEXT PRIMARY KEY, seq INTEGER NOT NULL, status TEXT NOT NULL,
+ plan TEXT NOT NULL, receipt TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS handoff_items(handoff TEXT NOT NULL REFERENCES handoffs,
+ item TEXT NOT NULL, command TEXT NOT NULL, object TEXT NOT NULL, params TEXT NOT NULL,
+ lo INTEGER NOT NULL, hi INTEGER NOT NULL, requires TEXT NOT NULL, state TEXT NOT NULL,
+ tick INTEGER, receipt TEXT, PRIMARY KEY(handoff,item));
 CREATE INDEX IF NOT EXISTS request_action ON requests(action);
 CREATE INDEX IF NOT EXISTS passage_packet ON passages(packet);
 CREATE INDEX IF NOT EXISTS movement_cell ON movements(cell);
