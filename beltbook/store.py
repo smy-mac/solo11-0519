@@ -135,6 +135,11 @@ def submit(db, command, event, checkpoint=lambda _: None):
         except (Rejected, KeyError) as exc:
             db.execute('ROLLBACK TO business')
             if isinstance(exc, Rejected):
+                if exc.suspension is not None:
+                    verification_id, revision, reason, detail = exc.suspension
+                    db.execute('UPDATE verifications SET status=?, detail=? WHERE id=? AND revision=?',
+                               ('suspended', dump({'reason': reason, **detail}),
+                                verification_id, revision))
                 result = receipt(event, exc.code, versions(s), **exc.details)
             else:
                 result = receipt(event, 'INVALID_EVENT', versions(s), field=str(exc))

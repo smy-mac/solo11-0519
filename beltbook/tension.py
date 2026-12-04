@@ -1,11 +1,19 @@
 """Actual-load assessments and versioned running authorizations."""
 from fractions import Fraction as F
+from . import verify
 from .model import mass, measure, name, quantity, require
 from .stockyard import new_id
 from .store import decode, dump, encode, material, revision
 
 SETTINGS = (120, 180, 240)
 SPEEDS = {'low': F(3, 2), 'high': F(3)}
+
+
+def belt_forces(total, t0):
+    """Theoretical tight-side and slack-side forces for a carried mass and pre-tension."""
+    tight = t0 + 90 + F(7, 10) * total
+    slack = t0 - F(3, 20) * total
+    return tight, slack
 
 
 def carried(db):
@@ -15,8 +23,7 @@ def carried(db):
 
 def assess_load(total, t0, speed):
     velocity = SPEEDS[speed]
-    tight = t0 + 90 + F(7, 10) * total
-    slack = t0 - F(3, 20) * total
+    tight, slack = belt_forces(total, t0)
     power = (tight - slack) * velocity
     checks = {'tight': tight <= 850, 'slack': slack >= 70, 'power': power <= 1000}
     return dict(t0=measure(t0, 'N'), speed=speed, velocity=measure(velocity, 'm/s'),
@@ -68,6 +75,7 @@ def set_tension(db, s, event, seq, checkpoint):
     require(event['object'] == 'ring', 'WRONG_RING')
     t0 = quantity(event['t0'])
     require(t0 in SETTINGS, 'INVALID_SETTING')
+    verify.set_hook(db, s, event, t0, seq)
     version = (s['setting'] or 0) + 1
     db.execute('INSERT INTO settings VALUES (?,?,?)', (version, encode(t0), seq))
     db.execute('UPDATE state SET setting=?, ring_rev=ring_rev+1', (version,))
@@ -82,7 +90,10 @@ def start(db, s, event, seq, checkpoint):
         require(event['topology'] == s['topology'], 'STALE_TOPOLOGY')
     speed = event['speed']
     facts = operating(db, s, speed)
+    gate = verify.start_gate(db, s, speed, facts, seq)
+    verdict, trial = (gate if gate is not None else (None, None))
     db.execute('INSERT INTO runs VALUES (?,?,?,?,?,?,NULL,?)',
                (run, s['setting'], s['topology'], s['splice'], speed, seq, dump(facts)))
+    verify.attach_run(db, run, verdict, trial, seq)
     db.execute('UPDATE state SET run=?,ring_rev=ring_rev+1', (run,))
-    return dict(run=run, **facts)
+    return dict(run=run, **({'verification': verdict} if verdict else {}), **facts)

@@ -4,10 +4,14 @@ from fractions import Fraction
 
 
 class Rejected(Exception):
-    def __init__(self, code, details=None):
+    def __init__(self, code, details=None, suspension=None):
         super().__init__(code)
         self.code = code
         self.details = details or {}
+        # A suspension marks a verification trial as unusable. It must outlive the
+        # rollback of the rejected business action, so the submit boundary replays
+        # this UPDATE after rolling back to the business savepoint.
+        self.suspension = suspension
 
 
 def require(condition, code, details=None):

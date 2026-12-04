@@ -1,4 +1,5 @@
 """Gate rule versions, ordered passages and production deliveries."""
+from . import verify
 from .model import flag, mass, measure, quantity, require
 from .store import decode, encode, material, revision
 
@@ -14,6 +15,7 @@ def gate(db, s, event, seq, checkpoint):
     version = current['version'] + 1
     db.execute('INSERT INTO gate_rules VALUES (?,?,?,?,?,?)', (key, version, int(opened), encode(lo), encode(hi), seq))
     db.execute('UPDATE gates SET version=? WHERE id=?', (version, key))
+    verify.gate_hook(db, s, event, seq)
     db.execute('UPDATE state SET ring_rev=ring_rev+1')
     return dict(gate=key, gate_version=version, open=opened, lo=measure(lo, '1'), hi=measure(hi, '1'))
 

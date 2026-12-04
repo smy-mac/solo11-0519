@@ -23,7 +23,7 @@ def parser():
     show.add_argument('id', nargs='?')
     ds = subs.add_parser('demo', help='在空库运行联办演示')
     ds.add_argument('--scenario', choices=SCENARIOS, required=True)
-    domains = {key: subs.add_parser(key) for key in ('stockpile', 'transport', 'mechanics')}
+    domains = {key: subs.add_parser(key) for key in ('stockpile', 'transport', 'mechanics', 'tension')}
     groups = {key: group.add_subparsers(dest='verb', required=True) for key, group in domains.items()}
     for command in commands:
         if ' ' in command:

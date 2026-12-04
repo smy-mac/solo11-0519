@@ -1,5 +1,5 @@
 """Loading, simultaneous station movement, stopping and maintenance recovery."""
-from . import discharge, tension
+from . import discharge, tension, verify
 from .model import integer, mass, name, require
 from .stockyard import pending
 from .store import dump, material, revision
@@ -8,6 +8,7 @@ from .store import dump, material, revision
 def load(db, s, event, seq, checkpoint):
     revision(event, s['ring_rev'])
     require(not s['locked'], 'LOCKED')
+    verify.material_hook(db, s)
     p = pending(db, event['object'])
     require(sum(material(p)) <= 100, 'OVER_CAPACITY')
     cell = db.execute('SELECT * FROM cells WHERE station=0').fetchone()
@@ -42,23 +43,31 @@ def advance(db, s, event, seq, checkpoint):
         passages.extend(discharge.passages(db, seq, substep))
         if substep == 1:
             checkpoint('after_first_substep')
+    suspended = verify.advance_hook(db, run, passages, seq)
     db.execute('UPDATE state SET ring_rev=ring_rev+1')
-    return dict(run=run['id'], interval=[s['tick'], s['tick']+1], operating=facts, passages=passages)
+    return dict(run=run['id'], interval=[s['tick'], s['tick']+1], operating=facts, passages=passages,
+                trial=None if suspended is None else dict(verification=suspended['id'],
+                                                          revision=suspended['revision'], status='suspended'))
 
 
 def stop(db, s, event, seq, checkpoint):
     revision(event, s['ring_rev'])
     require(s['run'] is not None, 'NOT_RUNNING')
     require(event['object'] == s['run'], 'WRONG_RUN')
+    run = db.execute('SELECT * FROM runs WHERE id=?', (s['run'],)).fetchone()
     db.execute('UPDATE runs SET stop_seq=? WHERE id=?', (seq, s['run']))
     db.execute('UPDATE state SET run=NULL,ring_rev=ring_rev+1')
+    suspended = verify.stop_hook(db, s, run, seq)
     positions = [dict(row) for row in db.execute('SELECT id,station,packet FROM cells WHERE retired IS NULL ORDER BY station')]
-    return dict(run=s['run'], positions=positions)
+    return dict(run=s['run'], positions=positions,
+                trial=None if suspended is None else dict(verification=suspended['id'],
+                                                          revision=suspended['revision'], status='suspended'))
 
 
 def recover(db, s, event, seq, checkpoint):
     revision(event, s['ring_rev'])
     tension.idle(s)
+    verify.material_hook(db, s)
     require(event['topology'] == s['topology'], 'STALE_TOPOLOGY')
     station = integer(event['station'])
     require(station in (6, 7, 8), 'OUTSIDE_RECOVERY_ZONE')

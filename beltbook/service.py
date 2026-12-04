@@ -1,5 +1,5 @@
 """Public action registry and opening physical credentials."""
-from . import discharge, ring, splice, stockyard, tension
+from . import discharge, ring, splice, stockyard, tension, verify
 from .model import components, flag, integer, mass, measure, name, quantity, records, require
 from .store import dump, encode, revision
 
@@ -64,6 +64,9 @@ commands = {
     'mechanics set': tension.set_tension, 'mechanics start': tension.start, 'mechanics lock': splice.lock,
     'mechanics unlock': splice.unlock, 'mechanics cut': splice.cut, 'mechanics refit': splice.refit,
     'plan': plan,
+    'tension enable': verify.enable, 'tension preview': verify.preview, 'tension sample': verify.sample,
+    'tension revalidate': verify.revalidate, 'tension certify': verify.certify,
+    'tension cancel': verify.cancel,
 }
 
 # Besides documenting the protocol, this prevents ignored fields from appearing to take effect.
@@ -78,6 +81,10 @@ fields = {
     'mechanics lock': ('topology', ''), 'mechanics unlock': ('topology', ''),
     'mechanics cut': ('topology k new_splice', ''),
     'mechanics refit': ('topology count length travel', ''), 'plan': ('proposal', ''),
+    'tension enable': ('', 'tight_gauge slack_gauge'),
+    'tension preview': ('action_limit tight_span slack_span permitted', ''),
+    'tension sample': ('tight_reading slack_reading', ''),
+    'tension revalidate': ('', ''), 'tension certify': ('', ''), 'tension cancel': ('', ''),
 }
 
 
@@ -94,7 +101,8 @@ def validate(command, event):
 
 
 def normalize(data):
-    quantity_fields = {'kg', 'grade', 'lo', 'hi', 't0', 'length', 'travel', 'expected_load'}
+    quantity_fields = {'kg', 'grade', 'lo', 'hi', 't0', 'length', 'travel', 'expected_load',
+                       'tight_span', 'slack_span', 'tight_reading', 'slack_reading'}
     if isinstance(data, dict):
         return {key: str(quantity(value)) if key in quantity_fields else normalize(value)
                 for key, value in data.items()}

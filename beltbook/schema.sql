@@ -55,3 +55,31 @@ CREATE TABLE IF NOT EXISTS movements(seq INTEGER REFERENCES steps, substep INTEG
 CREATE INDEX IF NOT EXISTS request_action ON requests(action);
 CREATE INDEX IF NOT EXISTS passage_packet ON passages(packet);
 CREATE INDEX IF NOT EXISTS movement_cell ON movements(cell);
+
+-- Tension verification business. Tables are added idempotently; ledgers without
+-- a verification program keep their original start workflow unchanged.
+CREATE TABLE IF NOT EXISTS verify_programs(id INTEGER PRIMARY KEY CHECK(id=1),
+ enabled INTEGER NOT NULL, tight_gauge TEXT NOT NULL, slack_gauge TEXT NOT NULL,
+ created_seq INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS verifications(id TEXT NOT NULL, revision INTEGER NOT NULL,
+ status TEXT NOT NULL, supersedes TEXT, action_limit INTEGER NOT NULL,
+ tight_span TEXT NOT NULL, slack_span TEXT NOT NULL, permitted TEXT NOT NULL,
+ initial_setting INTEGER NOT NULL, initial_topology INTEGER NOT NULL,
+ initial_splice TEXT NOT NULL, initial_cells TEXT NOT NULL, plan TEXT,
+ cert_tight TEXT, cert_slack TEXT, cert_seq INTEGER,
+ cert_topology INTEGER, cert_splice TEXT, detail TEXT, seq INTEGER NOT NULL,
+ PRIMARY KEY(id,revision));
+CREATE TABLE IF NOT EXISTS trial_steps(verification TEXT NOT NULL, revision INTEGER NOT NULL,
+ ordinal INTEGER NOT NULL, kind TEXT NOT NULL, expected TEXT NOT NULL,
+ done_seq INTEGER, PRIMARY KEY(verification,revision,ordinal));
+CREATE TABLE IF NOT EXISTS trial_points(verification TEXT NOT NULL, revision INTEGER NOT NULL,
+ ordinal INTEGER NOT NULL, signature TEXT NOT NULL, setting INTEGER NOT NULL,
+ packets TEXT NOT NULL, tight TEXT NOT NULL, slack TEXT NOT NULL,
+ PRIMARY KEY(verification,revision,ordinal));
+CREATE TABLE IF NOT EXISTS trial_samples(verification TEXT NOT NULL, revision INTEGER NOT NULL,
+ point_ordinal INTEGER NOT NULL, gauge TEXT NOT NULL, reading TEXT NOT NULL,
+ state TEXT NOT NULL, seq INTEGER NOT NULL,
+ PRIMARY KEY(verification,revision,point_ordinal,gauge));
+CREATE TABLE IF NOT EXISTS trial_runs(run TEXT PRIMARY KEY REFERENCES runs,
+ verification TEXT NOT NULL, revision INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS trial_sample_lookup ON trial_samples(verification,revision);

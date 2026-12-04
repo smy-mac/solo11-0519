@@ -91,9 +91,32 @@ rm -r "$work"
 
 `mechanics assess` 无事件文件，读取在带包，列出三个设置与两个速度的逐项核定。计划载重不参与核定。运行中装载先核对装后在带总载，包超格容量、加载格已有料、装后超运行限值时，分别返回 `OVER_CAPACITY`、`CELL_OCCUPIED`、`OPERATING_LIMIT`。固定卸口 A、B 在站位 2、3，打开卸口或原地加载不触发实卸。检修回收只在未锁停带时于站位 6、7、8 办理，错位返回 `POSITION_MISMATCH`。`show state` 可取当前格身份。裁切须锁定且逐格确认无料。裁一格减少 1.5 m、增加 0.75 m 累计行程。下限 8 格，累计行程上限 1.2 m。复装测量差异返回 `GEOMETRY_MISMATCH`。
 
+### 测力校验（仅显式启用的账簿）
+
+测力校验判断两只测力表能否继续用于下一趟生产。账簿必须先 `tension enable` 显式启用，未启用的账簿沿用原有启动流程，`tension preview` 等命令返回 `VERIFICATION_DISABLED`。启用后，未持生产资格的低速运行只能作为已核定试验的一步，且仍须独立通过原有实载限值（紧边、松边、功率）。
+
+| 命令 | `object` | 额外字段 | 受理实绩 |
+| --- | --- | --- | --- |
+| `tension enable` | `program` | 可选 `tight_gauge`、`slack_gauge` | 建立校验程序，记录两只表名 |
+| `tension preview` | 试验号（可任取，如 `T1`） | `action_limit`、`tight_span`、`slack_span`、`permitted` | 在当前停带状态搜索可执行序列，落一份 `planned` 校验记录 |
+| `tension sample` | 试验号 | `tight_reading`、`slack_reading` | 在停带状态对下一个计划点同时报送两只表读数 |
+| `tension revalidate` | 试验号 | 无 | 对 `suspended` 试验重新核定，保留已取点并追加修订 |
+| `tension certify` | 试验号 | 无 | 逐表整组判定，成功置 `certified` |
+| `tension cancel` | 试验号 | 无 | 放弃开放试验，交还启动控制权 |
+
+值班员在停带状态提交试验动作上限、两表各自所需的最小理论力跨度（`tight_span`、`slack_span`，单位 N）和本次准许实卸的包号 `permitted`（必须都在带上）。预演只安排换预紧档（不低于当前档，取 180、240 N）、低速启停和逐秒步进，卸口规则保持不动，不装新料也不回收料；它只读取账簿，不改变站位、包归属或产量。预演在动作上限内做宽度优先搜索，给出取点状态（每点含设置版本、在带包、紧边与松边理论力）和每步将实卸的包。找不到时返回 `NO_FEASIBLE_TRIAL`，回执列出每只表可达的最大跨度和未达标的表。
+
+默认试验单不是供人切换的模式，而是确定性选择：先要求见证覆盖**初始档空带**（使下一趟空带启动落在见证区间内），其次优先带料高档见证、更少实卸、更少动作，最后按固定步骤次序（换档先于启停）打破平局。回执的 `material_effect` 与 `coverage_note` 直接说明选择对物料去向（`delivered_packets`、`retained_packets`）和校验覆盖（`covers_empty_belt_at_initial_setting`）的影响。例如 180 N、A 口开、唯一 60 kg 包 P 在 1 号站，要求跨度 40 N 与 8 N 且准许卸 P 时，默认单走低速实卸：第一点紧边 312 N、松边 171 N，停带再取 270 N、180 N，并立即增加一笔 60 kg 的 A 口产量；留着 P 换 240 N 的留料单可达 372 N、231 N，但不覆盖空带 180 N，仅在卸包路径不可达时成为默认。
+
+正式试验按选定序列办理，每步按真正生效的状态核对，取点只认实绩：采样在停带状态进行，第一点可从当前停带状态立即取得。若途中改口使下一步预期实卸的包或取点状态变化，序列置 `suspended` 并返回 `TRIAL_STEP_MISMATCH`；该挂起跨业务回滚持久保留，已完成的实卸照常留账。`tension revalidate` 在当前停带状态重新搜索，已采样点作为新修订的保留点延续，仍不可达时再次返回 `NO_FEASIBLE_TRIAL`。
+
+签发对每只表用整次试验共用的一组未知正比例系数 `k` 与零点偏置 `b` 判定：读数 `r` 须满足 `r−1 ≤ k·T+b ≤ r+1`（单点至多 1 N 误差），且两表分别判断、`k>0`。任两点都能拟合正斜率直线但整组不相容时（如理论 270、312、372 N 报送 270、315、372 N）返回 `INCOMPATIBLE_READINGS`，回执给出该表全部实测点及对应停带状态。同一条采样报送重放只算一次；签发失败不退回已实卸的料。
+
+签发成功后，正常生产启动再查一次资格：当前接头和拓扑须与签发时一致，两边理论力都落在各自已见证的闭区间内（否则 `OUTSIDE_WITNESS_RANGE`），且由所有相容 `(k,b)` 在该点得到的预测读数跨度各不超过 2 N（否则 `PREDICTION_SPREAD`）。启动仍独立通过原有实载限值。`show verification ID` 可查各修订、步骤、取点、带停带状态的实测点、试验运行与实卸；`show program` 查启用程序；`show state` 摘要当前开放试验。
+
 ### 查询、计量和算式勘误
 
-`show KIND [ID]` 支持 `pile`、`layer`、`packet`、`cell`、`gate`、`run`、`splice`、`topology`、`setting`、`source`、`request`、`action`、`plan`。单实体查询附相关历史，例如 `show gate A` 查看通过当时所用卸口版本，`show topology 2` 看裁后站位及裁接证据，`show cell C11` 查退役格。`show state` 提供当前格位及水位，`show production` 按 A、B 汇总生产实卸，`show recovery` 单列检修回收。`audit` 分别核对来源与当前归属的总质量、基料和示踪质量，消费过的父包保留谱系。可对每一级入口使用 `--help`。
+`show KIND [ID]` 支持 `pile`、`layer`、`packet`、`cell`、`gate`、`run`、`splice`、`topology`、`setting`、`source`、`request`、`action`、`plan`、`verification`、`program`。单实体查询附相关历史，例如 `show gate A` 查看通过当时所用卸口版本，`show topology 2` 看裁后站位及裁接证据，`show cell C11` 查退役格。`show state` 提供当前格位及水位，`show production` 按 A、B 汇总生产实卸，`show recovery` 单列检修回收。`audit` 分别核对来源与当前归属的总质量、基料和示踪质量，消费过的父包保留谱系。可对每一级入口使用 `--help`。
 
 质量用 kg，长度和行程用 m，张力用 N，功率用 W，速度用 m/s，示踪比例的单位为 `1`。物料质量严格为正，比例在 [0,1]。数量输入可用整数或十进制、分数字符串，例如 `90`、`"0.4"`、`"2/5"`。精确量导出为 `{"value":"2/5","unit":"1"}`。训练秒、修订、站位和格数均为整数。
 
