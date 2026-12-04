@@ -1,8 +1,8 @@
 """Loading, simultaneous station movement, stopping and maintenance recovery."""
-from . import discharge, tension
+from . import discharge, energy, tension
 from .model import integer, mass, name, require
 from .stockyard import pending
-from .store import dump, material, revision
+from .store import decode, dump, material, revision
 
 
 def load(db, s, event, seq, checkpoint):
@@ -31,10 +31,17 @@ def advance(db, s, event, seq, checkpoint):
     require(run['topology'] == s['topology'] and run['setting'] == s['setting'] and run['splice'] == s['splice'],
             'STALE_RUN')
     facts = tension.operating(db, s, run['speed'])
+    t0 = decode(db.execute('SELECT t0 FROM settings WHERE version=?', (run['setting'],)).fetchone()[0])
     count = db.execute('SELECT count FROM topologies WHERE version=?', (s['topology'],)).fetchone()[0]
     db.execute('INSERT INTO steps VALUES (?,?,?,?,?)', (seq, run['id'], s['tick'], s['topology'], dump(facts)))
     passages = []
+    baselines = []
     for substep in range(1, 3 if run['speed'] == 'high' else 2):
+        # 机械功基线取本子步开始瞬间的实载功率；必须在位移与实卸之前落账，
+        # 这样上一子步已在口卸掉的包不会计入，被拒收仍在带的包继续参与。
+        baseline = energy.baseline_substep(db, seq, run['id'], substep, run['speed'], t0)
+        if baseline is not None:
+            baselines.append(baseline)
         db.execute('''INSERT INTO movements SELECT ?,?,id,station,(station+1)%?,packet
                       FROM cells WHERE retired IS NULL''', (seq, substep, count))
         db.execute('UPDATE cells SET station=-1-station WHERE retired IS NULL')
@@ -43,7 +50,8 @@ def advance(db, s, event, seq, checkpoint):
         if substep == 1:
             checkpoint('after_first_substep')
     db.execute('UPDATE state SET ring_rev=ring_rev+1')
-    return dict(run=run['id'], interval=[s['tick'], s['tick']+1], operating=facts, passages=passages)
+    return dict(run=run['id'], interval=[s['tick'], s['tick']+1], operating=facts,
+                substeps=baselines, passages=passages)
 
 
 def stop(db, s, event, seq, checkpoint):

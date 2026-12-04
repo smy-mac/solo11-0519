@@ -14,10 +14,12 @@ def export(row):
     if 'base' in data and 'tracer' in data:
         data['components'] = mass(*material(data))
         del data['base'], data['tracer']
-    for key, unit in {'length': 'm', 'travel': 'm', 't0': 'N', 'lo': '1', 'hi': '1'}.items():
+    for key, unit in {'length': 'm', 'travel': 'm', 't0': 'N', 'lo': '1', 'hi': '1',
+                      'duration': 's', 'power': 'W', 'work': 'J', 'joules': 'J',
+                      'amount': 'J', 'load_mass': 'kg'}.items():
         if key in data:
             data[key] = measure(decode(data[key]), unit)
-    for key in ('receipt', 'evidence', 'proposal', 'assessment', 'payload'):
+    for key in ('receipt', 'evidence', 'proposal', 'assessment', 'payload', 'basis'):
         if key in data:
             data[key] = json.loads(data[key])
     return data
@@ -61,7 +63,9 @@ def audit(db):
 
 TABLES = {'pile': 'piles', 'layer': 'layers', 'packet': 'packets', 'cell': 'cells', 'gate': 'gates',
           'run': 'runs', 'splice': 'splices', 'topology': 'topologies', 'setting': 'settings',
-          'request': 'requests', 'action': 'actions', 'source': 'sources', 'plan': 'plans'}
+          'request': 'requests', 'action': 'actions', 'source': 'sources', 'plan': 'plans',
+          'energy_book': 'energy_book', 'energy_substep': 'energy_substeps',
+          'energy_form': 'energy_forms', 'energy_voucher': 'energy_vouchers'}
 
 RELATED = {
     'pile': {'layers': 'SELECT * FROM layers WHERE pile=? ORDER BY ordinal'},
@@ -97,6 +101,9 @@ def show(db, kind, key):
         return production(db)
     if kind == 'recovery':
         return rows(db, 'SELECT * FROM recoveries ORDER BY seq')
+    if kind == 'energy':
+        from .energy import overview
+        return overview(db, key)
     table = TABLES[kind]
     id_column = 'version' if kind in ('topology', 'setting') else 'id'
     matches = rows(db, f'SELECT * FROM {table}' + (f' WHERE {id_column}=?' if key is not None else '') +

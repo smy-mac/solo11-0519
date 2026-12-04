@@ -19,11 +19,11 @@ def parser():
     subs.add_parser('init', help='初始化模式和空环')
     subs.add_parser('audit', help='核对质量和组分归属')
     show = subs.add_parser('show', help='检索实体及历史证据')
-    show.add_argument('kind', choices=['state', 'production', 'recovery', *query.TABLES])
+    show.add_argument('kind', choices=['state', 'production', 'recovery', 'energy', *query.TABLES])
     show.add_argument('id', nargs='?')
     ds = subs.add_parser('demo', help='在空库运行联办演示')
     ds.add_argument('--scenario', choices=SCENARIOS, required=True)
-    domains = {key: subs.add_parser(key) for key in ('stockpile', 'transport', 'mechanics')}
+    domains = {key: subs.add_parser(key) for key in ('stockpile', 'transport', 'mechanics', 'energy')}
     groups = {key: group.add_subparsers(dest='verb', required=True) for key, group in domains.items()}
     for command in commands:
         if ' ' in command:

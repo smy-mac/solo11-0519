@@ -55,3 +55,23 @@ CREATE TABLE IF NOT EXISTS movements(seq INTEGER REFERENCES steps, substep INTEG
 CREATE INDEX IF NOT EXISTS request_action ON requests(action);
 CREATE INDEX IF NOT EXISTS passage_packet ON passages(packet);
 CREATE INDEX IF NOT EXISTS movement_cell ON movements(cell);
+
+-- 离线电耗核销：启用标记、逐子步机械功基线、区间表计表单与核销签单
+CREATE TABLE IF NOT EXISTS energy_book(id INTEGER PRIMARY KEY CHECK(id=1), enabled INTEGER NOT NULL,
+ default_mode TEXT NOT NULL CHECK(default_mode IN ('segment','joint')),
+ enabled_seq INTEGER, enabled_tick INTEGER);
+CREATE TABLE IF NOT EXISTS energy_substeps(id INTEGER PRIMARY KEY, run TEXT NOT NULL REFERENCES runs(id),
+ seq INTEGER NOT NULL REFERENCES steps(seq), substep INTEGER NOT NULL, ordinal INTEGER NOT NULL,
+ duration TEXT NOT NULL, power TEXT NOT NULL, work TEXT NOT NULL, load_mass TEXT NOT NULL,
+ UNIQUE(run,ordinal), UNIQUE(seq,substep));
+CREATE TABLE IF NOT EXISTS energy_forms(id TEXT PRIMARY KEY, seq INTEGER NOT NULL, run TEXT NOT NULL
+ REFERENCES runs(id), from_ordinal INTEGER NOT NULL, to_ordinal INTEGER NOT NULL, joules TEXT NOT NULL,
+ action_id TEXT NOT NULL, tick INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS energy_vouchers(id TEXT PRIMARY KEY, seq INTEGER NOT NULL, run TEXT NOT NULL
+ REFERENCES runs(id), mode TEXT NOT NULL CHECK(mode IN ('segment','joint')), ordinal INTEGER,
+ from_ordinal INTEGER, to_ordinal INTEGER, amount TEXT NOT NULL, basis_form TEXT REFERENCES energy_forms(id),
+ basis TEXT NOT NULL, request_id TEXT NOT NULL, action_id TEXT NOT NULL, tick INTEGER NOT NULL);
+CREATE INDEX IF NOT EXISTS energy_substep_run ON energy_substeps(run);
+CREATE INDEX IF NOT EXISTS energy_form_run ON energy_forms(run);
+CREATE INDEX IF NOT EXISTS energy_voucher_run ON energy_vouchers(run);
+CREATE INDEX IF NOT EXISTS energy_voucher_form ON energy_vouchers(basis_form);

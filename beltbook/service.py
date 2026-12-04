@@ -1,5 +1,5 @@
 """Public action registry and opening physical credentials."""
-from . import discharge, ring, splice, stockyard, tension
+from . import discharge, energy, ring, splice, stockyard, tension
 from .model import components, flag, integer, mass, measure, name, quantity, records, require
 from .store import dump, encode, revision
 
@@ -64,6 +64,10 @@ commands = {
     'mechanics set': tension.set_tension, 'mechanics start': tension.start, 'mechanics lock': splice.lock,
     'mechanics unlock': splice.unlock, 'mechanics cut': splice.cut, 'mechanics refit': splice.refit,
     'plan': plan,
+    'energy enable': energy.enable, 'energy report': energy.report, 'energy writeoff': energy.writeoff,
+    # 同义入口，便于按“表/账/读数”习惯报送与核销
+    'energy meter': energy.report, 'energy reading': energy.report,
+    'energy reconcile': energy.writeoff, 'energy settle': energy.writeoff, 'energy sign': energy.writeoff,
 }
 
 # Besides documenting the protocol, this prevents ignored fields from appearing to take effect.
@@ -78,6 +82,14 @@ fields = {
     'mechanics lock': ('topology', ''), 'mechanics unlock': ('topology', ''),
     'mechanics cut': ('topology k new_splice', ''),
     'mechanics refit': ('topology count length travel', ''), 'plan': ('proposal', ''),
+    'energy enable': ('', 'mode'),
+    'energy report': ('', 'from to joules'),
+    'energy writeoff': ('', 'mode from to form joules'),
+    'energy meter': ('', 'from to joules'),
+    'energy reading': ('', 'from to joules'),
+    'energy reconcile': ('', 'mode from to form joules'),
+    'energy settle': ('', 'mode from to form joules'),
+    'energy sign': ('', 'mode from to form joules'),
 }
 
 
@@ -94,7 +106,7 @@ def validate(command, event):
 
 
 def normalize(data):
-    quantity_fields = {'kg', 'grade', 'lo', 'hi', 't0', 'length', 'travel', 'expected_load'}
+    quantity_fields = {'kg', 'grade', 'lo', 'hi', 't0', 'length', 'travel', 'expected_load', 'joules'}
     if isinstance(data, dict):
         return {key: str(quantity(value)) if key in quantity_fields else normalize(value)
                 for key, value in data.items()}
