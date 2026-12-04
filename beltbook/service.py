@@ -1,5 +1,5 @@
 """Public action registry and opening physical credentials."""
-from . import discharge, ring, splice, stockyard, tension
+from . import discharge, ring, settlement, splice, stockyard, tension
 from .model import components, flag, integer, mass, measure, name, quantity, records, require
 from .store import dump, encode, revision
 
@@ -64,6 +64,7 @@ commands = {
     'mechanics set': tension.set_tension, 'mechanics start': tension.start, 'mechanics lock': splice.lock,
     'mechanics unlock': splice.unlock, 'mechanics cut': splice.cut, 'mechanics refit': splice.refit,
     'plan': plan,
+    'settlement accept': settlement.accept, 'settlement issue': settlement.issue,
 }
 
 # Besides documenting the protocol, this prevents ignored fields from appearing to take effect.
@@ -78,6 +79,7 @@ fields = {
     'mechanics lock': ('topology', ''), 'mechanics unlock': ('topology', ''),
     'mechanics cut': ('topology k new_splice', ''),
     'mechanics refit': ('topology count length travel', ''), 'plan': ('proposal', ''),
+    'settlement accept': ('gate kg lo hi', 'packets'), 'settlement issue': ('', ''),
 }
 
 

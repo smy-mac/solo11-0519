@@ -14,10 +14,10 @@ def export(row):
     if 'base' in data and 'tracer' in data:
         data['components'] = mass(*material(data))
         del data['base'], data['tracer']
-    for key, unit in {'length': 'm', 'travel': 'm', 't0': 'N', 'lo': '1', 'hi': '1'}.items():
+    for key, unit in {'length': 'm', 'travel': 'm', 't0': 'N', 'lo': '1', 'hi': '1', 'kg': 'kg'}.items():
         if key in data:
             data[key] = measure(decode(data[key]), unit)
-    for key in ('receipt', 'evidence', 'proposal', 'assessment', 'payload'):
+    for key in ('receipt', 'evidence', 'proposal', 'assessment', 'payload', 'witness'):
         if key in data:
             data[key] = json.loads(data[key])
     return data
@@ -61,7 +61,8 @@ def audit(db):
 
 TABLES = {'pile': 'piles', 'layer': 'layers', 'packet': 'packets', 'cell': 'cells', 'gate': 'gates',
           'run': 'runs', 'splice': 'splices', 'topology': 'topologies', 'setting': 'settings',
-          'request': 'requests', 'action': 'actions', 'source': 'sources', 'plan': 'plans'}
+          'request': 'requests', 'action': 'actions', 'source': 'sources', 'plan': 'plans',
+          'settlement': 'settlements'}
 
 RELATED = {
     'pile': {'layers': 'SELECT * FROM layers WHERE pile=? ORDER BY ordinal'},
@@ -85,6 +86,8 @@ RELATED = {
                  'cuts': 'SELECT * FROM cuts WHERE topology=? OR previous=? ORDER BY topology'},
     'splice': {'cuts': 'SELECT * FROM cuts WHERE old_splice=? OR new_splice=? ORDER BY topology'},
     'source': {'lineage': 'SELECT * FROM lineage WHERE source=? ORDER BY id'},
+    'settlement': {'allowlist': 'SELECT * FROM settlement_options WHERE settlement=? ORDER BY packet',
+                   'locks': 'SELECT * FROM settlement_locks WHERE settlement=? ORDER BY packet'},
 }
 
 

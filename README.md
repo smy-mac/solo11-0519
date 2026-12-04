@@ -91,9 +91,25 @@ rm -r "$work"
 
 `mechanics assess` 无事件文件，读取在带包，列出三个设置与两个速度的逐项核定。计划载重不参与核定。运行中装载先核对装后在带总载，包超格容量、加载格已有料、装后超运行限值时，分别返回 `OVER_CAPACITY`、`CELL_OCCUPIED`、`OPERATING_LIMIT`。固定卸口 A、B 在站位 2、3，打开卸口或原地加载不触发实卸。检修回收只在未锁停带时于站位 6、7、8 办理，错位返回 `POSITION_MISMATCH`。`show state` 可取当前格身份。裁切须锁定且逐格确认无料。裁一格减少 1.5 m、增加 0.75 m 累计行程。下限 8 格，累计行程上限 1.2 m。复装测量差异返回 `GEOMETRY_MISMATCH`。
 
+### 交货单受理与签发
+
+结算只承认已经实卸到指定卸口的整包。混料父包（`blended`）、仍在堆场或皮带上的待装/在带包、只有拒收过口记录的包都不能作结算凭据：候选包取自 `deliveries` 与实卸 `passages` 的内连接，并按实卸分录中的精确基料、示踪组分配组。每包在一组同时成立的结算中只能归一张单。
+
+| 命令 | `object` | 额外字段与示例 | `OK` 实绩 |
+| --- | --- | --- | --- |
+| `settlement accept` | 新交货单 `T` | `gate:"A", kg:60, lo:"1/2", hi:"1/2"`，可选 `packets:["P"]` 具名白名单 | 落账为 `accepted`，附全部在途单的无重复联合见证 |
+| `settlement issue` | 已受理单 `T` | 无 | 冻结一份具名实卸清单为签发证据，状态改 `issued` |
+
+每张单报一个卸口、应结质量 `kg` 和示踪比例闭区间 `[lo,hi]`，可选 `packets` 白名单。整包配组的合计质量必须恰好等于 `kg`，混合比例落在闭区间内。白名单是硬约束：只在列出的包内配组，列不出可行整组即 `NO_MATCHING_GROUP`，不会被静默放宽到其他包；引用不存在的包返回 `PACKET_MISSING`。
+
+受理和签发各自在写入事务（`BEGIN IMMEDIATE`）内重算**联合可兑现性**：为每张已受理或已签发的单找一份两两不共包的整包配组。逐单各自可行不构成联合可行，找不到联合见证时返回 `NO_JOINT_WITNESS`，草稿的第一份可行配组不会被锁成既成事实。已签发的单不重新枚举，其锁包作为固定见证先占用，其余单只能在剩余包中配组。
+
+采用**具名签单**办法：签发时把一份确定的具名包号清单写入 `settlement_locks`，收货方可凭 `show settlement ID` 的 `locks` 永久核对具体包号及其精确组分。锁包后证据范围不得扩大，旧签单不能为腾料撤销；对已签发单重报签发返回 `SETTLEMENT_ALREADY_ISSUED`，原请求重放返回原回执。失败的受理或签发不写锁、不改包的物理归属和 `show production` 产量。已有的旧账簿重新 `init` 会补上结算表并保留全部业务数据，可接着记货和结算。
+
+
 ### 查询、计量和算式勘误
 
-`show KIND [ID]` 支持 `pile`、`layer`、`packet`、`cell`、`gate`、`run`、`splice`、`topology`、`setting`、`source`、`request`、`action`、`plan`。单实体查询附相关历史，例如 `show gate A` 查看通过当时所用卸口版本，`show topology 2` 看裁后站位及裁接证据，`show cell C11` 查退役格。`show state` 提供当前格位及水位，`show production` 按 A、B 汇总生产实卸，`show recovery` 单列检修回收。`audit` 分别核对来源与当前归属的总质量、基料和示踪质量，消费过的父包保留谱系。可对每一级入口使用 `--help`。
+`show KIND [ID]` 支持 `pile`、`layer`、`packet`、`cell`、`gate`、`run`、`splice`、`topology`、`setting`、`source`、`request`、`action`、`plan`、`settlement`。单实体查询附相关历史，例如 `show gate A` 查看通过当时所用卸口版本，`show topology 2` 看裁后站位及裁接证据，`show cell C11` 查退役格，`show settlement T` 查白名单、锁包及冻结的联合见证。`show state` 提供当前格位及水位，`show production` 按 A、B 汇总生产实卸，`show recovery` 单列检修回收。`audit` 分别核对来源与当前归属的总质量、基料和示踪质量，消费过的父包保留谱系。可对每一级入口使用 `--help`。
 
 质量用 kg，长度和行程用 m，张力用 N，功率用 W，速度用 m/s，示踪比例的单位为 `1`。物料质量严格为正，比例在 [0,1]。数量输入可用整数或十进制、分数字符串，例如 `90`、`"0.4"`、`"2/5"`。精确量导出为 `{"value":"2/5","unit":"1"}`。训练秒、修订、站位和格数均为整数。
 
